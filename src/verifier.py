@@ -25,14 +25,19 @@ def _collect_allowed_numbers(
                 allowed.add(m.replace(",", "").rstrip("%"))
 
     total_sampled = 0
+    total_serious = 0
     for rec in fda_records or []:
         s_size = int(rec.get("sample_size") or 0)
+        s_count = int(rec.get("serious_count") or 0)
         total_sampled += s_size
+        total_serious += s_count
         for k in ("total_reports", "sample_size", "sample_limit", "serious_count"):
             if rec.get(k) is not None:
                 allowed.add(str(rec[k]))
     if total_sampled > 0:
         allowed.add(str(total_sampled))
+    if total_serious > 0:
+        allowed.add(str(total_serious))
 
     for t in trials or []:
         for m in NUMBER_PATTERN.findall(str(t.get("min_age", ""))):
