@@ -3,44 +3,65 @@
 > **Research & Educational Disclaimer:** BioGuard AI is built for exploratory biomedical data retrieval and multi-agent workflow prototyping. It does **not** provide medical advice, clinical diagnosis, treatment recommendations, or clinical trial eligibility determinations. The signal score is an **Exploratory Heuristic Signal Index (0–100, non-clinical)**—not a clinical risk score or statistical p-value.
 
 ## Overview
-BioGuard AI streamlines early-stage biomedical research and pharmacovigilance exploration by turning unstructured clinical or research notes into structured evidence summaries, polypharmacy signal checks, recruiting clinical trial lookups, and grounded reports with auditability.
+BioGuard AI turns unstructured clinical or research notes into structured evidence summaries, polypharmacy signal checks, recruiting clinical trial lookups, citation-grounded reports, and auditable run logs.
 
-- **Live Web App:** `https://bioguard-ai-ccnly5a4b92mqsspdwsdpc.streamlit.app/`
-- **Repository:** `https://github.com/Tooba-Analytics/bioguard-ai`
+- **Live Web App:** [BioGuard AI on Streamlit](https://bioguard-ai-ccnly5a4b92mqsspdwsdpc.streamlit.app/)
+- **Source Code:** [Tooba-Analytics/bioguard-ai](https://github.com/Tooba-Analytics/bioguard-ai)
 
-## Multi-Agent Architecture & Workflow
-Built with **LangGraph**, **LangChain (`langchain-groq`)**, and **Streamlit**, the workflow coordinates specialized stages with explicit state tracking:
+## Architecture Flow
+    Clinical / Research Notes
+            │
+            ▼
+     [1. Triage Agent] ──(fallback: regex extractor)──▶ Structured Patient/Research Profile
+            │
+            ▼
+     [2. Parallel Evidence Retrieval]
+       ├── NIH RxNorm ──────────▶ Drug Normalization & RxCUI
+       ├── OpenFDA ─────────────▶ Sampled Adverse Events (n=5 or n=10) + Polypharmacy Check
+       └── ClinicalTrials.gov ──▶ Filtered Trials (e.g., RECRUITING)
+            │
+            ▼
+     [3. Critic Agent] ──(gaps & retries < MAX_CRITIC_RETRIES)──▶ Broaden Condition / Refine Meds ──┐
+            │ (sufficient / max retries reached)                                                  │
+            ▼                                                                                     │
+     [4. Synthesizer & Verifier] ──▶ 4-Section Report + NCT / RxCUI / Numeric Grounding Check ◀───┘
+            │
+            ▼
+     [5. DuckDB Audit Ledger & Exports] ──▶ Metrics, Filtering, CSV / JSON / Markdown Export
 
-1. **Triage Agent (`src/agents.py`):** Extracts structured fields (`age`, `sex`, `primary_condition`, `comorbidities`, `medications`, `lab_markers`) from raw research notes, with a deterministic regex fallback if LLM extraction encounters a transient error.
-2. **Parallel Evidence Retrieval (`src/tools.py`, `src/agents.py`):** Queries **NIH RxNorm** for drug normalization and RxCUI lookup, **OpenFDA** for sampled adverse event reports (`n=5` or `n=10` per drug), and **ClinicalTrials.gov API v2** for studies filtered by condition and recruitment status, alongside polypharmacy co-occurrence and risk-domain checks.
-3. **Critic & Query Refinement Loop (`src/agents.py`, `src/graph.py`):** Detects evidence gaps (unresolved RxNorm terms, `NO_MATCH` OpenFDA records, or zero/sparse trials) and can broaden/refine condition or medication queries up to `MAX_CRITIC_RETRIES` before synthesis.
-4. **Synthesizer & Grounding Verifier (`src/agents.py`, `src/verifier.py`):** Generates a structured four-section Markdown report and runs grounding checks over NCT IDs, drug/RxCUI references, and numeric claims.
-5. **Audit Ledger & Resilience (`src/telemetry.py`, `app.py`):** Caches API calls (`@st.cache_data(ttl=900)`), supports an optional **Resilient Demo Snapshot Fallback** mode, logs runs and metrics to **DuckDB**, and provides JSON/Markdown/CSV exports.
+## Multi-Agent & System Components
+- **Triage Agent (`src/agents.py`):** Extracts `age`, `sex`, `primary_condition`, `comorbidities`, `medications`, and `lab_markers` into a structured `PatientProfile`, with a deterministic regex fallback if LLM extraction fails transiently.
+- **Parallel Evidence & Polypharmacy Engine (`src/tools.py`, `src/agents.py`):** Normalizes medications via NIH RxNorm, fetches sampled OpenFDA adverse events (`n=5` or `n=10`), queries ClinicalTrials.gov API v2, and checks shared reactions or risk domains across medications.
+- **Self-Correcting Critic Loop (`src/agents.py`, `src/graph.py`):** Audits for unresolved RxNorm entries, `NO_MATCH` OpenFDA records, or zero/sparse trials, refining queries (such as broadening a narrow subtype to a parent condition) up to `MAX_CRITIC_RETRIES`.
+- **Synthesizer & Grounding Verifier (`src/agents.py`, `src/verifier.py`):** Produces a structured four-section report and verifies cited NCT IDs, RxCUIs/drug names, and numeric claims against retrieved evidence.
+- **Resilience, Caching & Audit Ledger (`src/telemetry.py`, `app.py`):** Uses `@st.cache_data(ttl=900)` for API caching, offers an optional **Resilient Demo Snapshot Fallback** mode, records run metadata and latency in **DuckDB**, and supports report/ledger exports.
 
 ## Project Structure
-- `app.py` — Streamlit UI, presets/filters, report tabs, exports, and DuckDB audit ledger view.
-- `src/graph.py` — LangGraph state graph definition and conditional retry routing.
-- `src/agents.py` — Triage, parallel retrieval, critic, heuristic signal scoring, and synthesizer/verifier agents.
+- `app.py` — Streamlit interface, presets/filters, grounded report view, exports, and DuckDB audit ledger.
+- `src/graph.py` — LangGraph state graph and conditional critic retry routing.
+- `src/agents.py` — Triage, parallel retrieval, critic, exploratory heuristic signal scoring, and synthesizer/verifier logic.
 - `src/tools.py` — RxNorm, OpenFDA, ClinicalTrials.gov integrations, caching, snapshot fallback, and polypharmacy analysis.
-- `src/verifier.py` — Post-generation citation, drug/RxCUI, and numeric claim grounding checks.
-- `src/schemas.py` — Pydantic models and agent graph state schema.
-- `src/telemetry.py` — DuckDB initialization, run persistence, and summary/ledger queries.
-- `src/config.py` — Model and retry/runtime configuration constants.
+- `src/verifier.py` — Post-generation verification for NCT IDs, drugs/RxCUIs, and numeric claims.
+- `src/schemas.py` — Pydantic schemas and agent state definitions.
+- `src/telemetry.py` — DuckDB audit table initialization, run logging, summary metrics, and ledger queries.
+- `src/config.py` — Model selection and retry/runtime configuration constants.
 
-## Running Locally & Deployment Notes
-1. Install dependencies from `requirements.txt` and configure required environment variables (such as `GROQ_API_KEY`).
-2. Start the Streamlit app locally with `streamlit run app.py`.
-3. On Streamlit Community Cloud, pushes/uploads to `main` in the linked GitHub repository can be synced and rebooted from **Manage app → Reboot app**.
+## Local Setup & Cloud Deployment
+1. Clone the repository and install dependencies:
+   `pip install -r requirements.txt`
+2. Set your environment variables (including `GROQ_API_KEY`) and start the app locally:
+   `streamlit run app.py`
+3. On Streamlit Community Cloud, update files in `main` on GitHub and use **Manage app → Reboot app** to sync changes.
 
 ## Limitations & Scope
-- **Non-Clinical Exploratory Scope:** Intended for research and prototyping only; not for medical diagnosis, treatment decisions, or trial eligibility screening.
-- **Bounded OpenFDA Sampling:** Sample sizes (`n=5` or `n=10` per drug) prioritize responsiveness and rate-limit safety over full epidemiological incidence or rare-event completeness.
-- **Ephemeral Cloud Storage:** On ephemeral cloud containers, local DuckDB files can reset across container restarts or sleep cycles.
+- **Exploratory Non-Clinical Use Only:** Not a substitute for clinical judgment, medical advice, diagnosis, treatment selection, or clinical trial eligibility screening.
+- **Bounded Adverse-Event Sampling:** Small per-drug sample limits (`n=5` or `n=10`) keep queries fast and rate-limit-safe, but do not capture full epidemiological incidence or every rare interaction.
+- **Ephemeral Cloud Storage:** On ephemeral cloud instances, local DuckDB storage can reset across container restarts or sleep cycles.
 
 ## Third-Party Disclosures & Attribution
-- **LangGraph & LangChain (`langchain-groq`)** — Multi-agent workflow orchestration and model integration.
-- **Groq LLM** — Structured extraction, query critique, and report generation.
-- **NIH RxNorm API (`rxnav.nlm.nih.gov`)** — Drug normalization and RxCUI resolution.
+- **LangGraph & LangChain (`langchain-groq`)** — Multi-agent orchestration and structured model calls.
+- **Groq LLM** — Extraction, query critique, and report synthesis.
+- **NIH RxNorm API (`rxnav.nlm.nih.gov`)** — Drug normalization and RxCUI lookup.
 - **OpenFDA Drug Adverse Event API (`api.fda.gov/drug/event.json`)** — Sampled adverse event records.
-- **ClinicalTrials.gov API v2 (`clinicaltrials.gov/api/v2/studies`)** — Clinical study retrieval.
-- **DuckDB, Streamlit & Plotly** — Audit logging, interactive UI, charts, and file exports.
+- **ClinicalTrials.gov API v2 (`clinicaltrials.gov/api/v2/studies`)** — Clinical study lookup.
+- **DuckDB, Streamlit & Plotly** — Audit ledger storage, web UI, visualizations, and exports.
