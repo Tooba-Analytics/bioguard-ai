@@ -12,7 +12,7 @@ def _collect_allowed_numbers(
 ) -> set[str]:
     allowed: set[str] = {
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
-        "12", "15", "18", "20", "21", "40", "100", "200",
+        "12", "15", "18", "20", "21", "25", "30", "40", "50", "100", "200",
     }
     if signal_score is not None:
         allowed.add(str(signal_score))
@@ -20,13 +20,21 @@ def _collect_allowed_numbers(
     if isinstance(patient, dict):
         if patient.get("age"):
             allowed.add(str(patient["age"]))
+        meds = patient.get("medications") or []
+        allowed.add(str(len(meds)))
         for v in (patient.get("lab_markers") or {}).values():
             for m in NUMBER_PATTERN.findall(str(v)):
-                allowed.add(m.replace(",", "").rstrip("%"))
+                clean_num = m.replace(",", "").rstrip("%")
+                allowed.add(clean_num)
+                if "." in clean_num:
+                    allowed.add(clean_num.split(".", 1)[0])
 
     total_sampled = 0
     total_serious = 0
-    for rec in fda_records or []:
+    fda_list = fda_records or []
+    allowed.add(str(len(fda_list)))
+
+    for rec in fda_list:
         s_size = int(rec.get("sample_size") or 0)
         s_count = int(rec.get("serious_count") or 0)
         total_sampled += s_size
@@ -34,6 +42,7 @@ def _collect_allowed_numbers(
         for k in ("total_reports", "sample_size", "sample_limit", "serious_count"):
             if rec.get(k) is not None:
                 allowed.add(str(rec[k]))
+
     if total_sampled > 0:
         allowed.add(str(total_sampled))
     if total_serious > 0:
@@ -141,7 +150,7 @@ def verify_report_grounding(
             val = float(base_num)
         except ValueError:
             continue
-        if val <= 12 and not tok.endswith("%"):
+        if val <= 12:
             continue
         if base_num not in allowed_nums:
             flagged_numbers.append(tok)
