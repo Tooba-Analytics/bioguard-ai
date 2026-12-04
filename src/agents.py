@@ -236,8 +236,9 @@ def critic_agent(state: AgentState):
 
         Rules:
         1. If there are gaps (UNRESOLVED RxNorm, NO_MATCH OpenFDA, or 0/sparse trials) AND Current Retry Count < {MAX_CRITIC_RETRIES}:
-           Set is_sufficient=False, explain the exact gap in reason, provide a broader/cleaner condition in broadened_condition,
-           and provide cleaned/fallback medication names in fallback_medications (keeping valid meds and simplifying/fixing unresolved ones).
+           Set is_sufficient=False, explain the exact gap in reason, provide a broader clinical condition in broadened_condition
+           (for example, if a rare/specific subtype returns 0 trials, broaden to the parent condition like "urticarial vasculitis" or "vasculitis"),
+           and provide cleaned/fallback medication names in fallback_medications.
         2. Otherwise set is_sufficient=True, set broadened_condition to Primary Condition, and set fallback_medications to Current Medications.
         """
         decision = critic.invoke(prompt)

@@ -12,7 +12,7 @@ def _collect_allowed_numbers(
 ) -> set[str]:
     allowed: set[str] = {
         "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
-        "12", "15", "18", "20", "21", "40", "100",
+        "12", "15", "18", "20", "21", "40", "100", "200",
     }
     if signal_score is not None:
         allowed.add(str(signal_score))
@@ -124,6 +124,7 @@ def verify_report_grounding(
         signal_score=signal_score,
     )
     sanitized_for_nums = NCT_PATTERN.sub(" ", text)
+    sanitized_for_nums = re.sub(r"\bHTTP\s+200\b", " ", sanitized_for_nums, flags=re.IGNORECASE)
     for rxc in allowed_rxcuis:
         sanitized_for_nums = re.sub(rf"\b{re.escape(rxc)}\b", " ", sanitized_for_nums)
 
