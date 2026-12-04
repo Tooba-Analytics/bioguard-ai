@@ -2,6 +2,14 @@
 
 > **Research & Educational Disclaimer:** BioGuard AI is built for exploratory biomedical data retrieval and multi-agent workflow prototyping. It does **not** provide medical advice, clinical diagnosis, treatment recommendations, or clinical trial eligibility determinations. The signal score is an **Exploratory Heuristic Signal Index (0–100, non-clinical)**—not a clinical risk score or statistical p-value.
 
+## Problem It Solves
+Early-stage biomedical research and pharmacovigilance exploration often slows down due to fragmented tools and manual lookups:
+- **Fragmented Evidence Sources:** Researchers must separately check drug normalization (`RxNorm`), sampled adverse event reports (`OpenFDA`), and clinical trial listings (`ClinicalTrials.gov`) instead of reviewing unified context in one pass.
+- **Over-Specific or Sparse Queries:** Narrow medical conditions or complex drug lists frequently return zero or few trials on a first query, forcing manual trial-and-error searches.
+- **Lack of Grounding & Run Traceability:** Unchecked LLM summaries can introduce unverified numbers or lack a clear record of what ran, how long it took, and what evidence was checked.
+
+BioGuard AI addresses these bottlenecks with an end-to-end multi-agent pipeline, automatic query refinement on gaps, grounding verification, snapshot fallback resilience, and an exportable DuckDB audit ledger.
+
 ## Overview
 BioGuard AI turns unstructured clinical or research notes into structured evidence summaries, polypharmacy signal checks, recruiting clinical trial lookups, citation-grounded reports, and auditable run logs.
 
