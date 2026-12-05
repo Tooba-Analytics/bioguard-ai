@@ -15,6 +15,7 @@ BioGuard AI turns unstructured clinical or research notes into structured eviden
 
 - **Live Web App:** [BioGuard AI on Streamlit](https://bioguard-ai-ccnly5a4b92mqsspdwsdpc.streamlit.app/)
 - **Source Code:** [Tooba-Analytics/bioguard-ai](https://github.com/Tooba-Analytics/bioguard-ai)
+- **Video Walkthrough:** [BioGuard AI Walkthrough on YouTube](https://www.youtube.com/watch?v=YBnXRaJYZn4)
 
 ## Architecture Flow
     Clinical / Research Notes
